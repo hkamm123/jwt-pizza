@@ -1,0 +1,129 @@
+# Self Attacks
+
+## Default Credentials
+
+**Date:** 1 December 2026
+
+**Target Website:** https://pizza-service.echowebprogramming.click
+
+**Classification:** OWASP 2
+
+**Severity:** 2
+
+**Description:** The /api/docs endpoint and notes.md in the jwt-pizza repo expose default credentials. I was able to sign in as a diner and a franchisee, but not as an admin because the password for a@jwt.com had been changed. With the diner login, I could order pizza on behalf of the diner. With the franchisee login, I could view and manage all that user's franchises, including deleting them.
+
+**Images:**
+
+![Pasted image 20261201221931](images/pasted-20261201221931.png)
+
+curl request for the docs endpoint, which lists default passwords for admin and diner
+
+![Pasted image 20261201222752](images/pasted-20261201222752.png)
+
+notes.md in the public repo, which exposes default password for franchisee
+
+**Corrections:** changed default passwords in the production database to secure ones and killed all the existing tokens in the database for those users
+
+## Negative Pizza Price
+
+**Date:** 1 December 2026
+
+**Target Website:** https://pizza-service.echowebprogramming.click
+
+**Classification:** OWASP 1
+
+**Severity:** 4
+
+**Description:** The API does not check the pizza price against the database, so I was able to order a pizza for -5 bitcoin. Consequently, anyone with a diner account could cause a franchise to lose any amount of bitcoin.
+
+**Images:**
+
+![Pasted image 20261201230013](images/pasted-20261201230013.png)
+
+curl request "buying" a pizza for -5 bitcoin
+
+![Pasted image 20261202144014](images/pasted-20261202144014.png)
+
+after the fix
+
+**Corrections:** Used a database query to check the client's order items' prices and descriptions against the real menu, throwing an error and responding with 400 if they don't match. Pushed to production and verified that the fix rejects bad orders.
+
+## Registration with Non-String Password
+
+**Date:** 2 December 2026
+
+**Target Website:** https://pizza-service.echowebprogramming.click
+
+**Classification:** OWASP 10
+
+**Severity:** 1
+
+**Description:** Raw error messages are printed back to the client, which can cause some configuration details to be leaked. For example, here I was able to call the register endpoint with a non-string password, and the error message I got back leaks information about the data requirements and the fact that a salt is used.
+
+**Images:**
+
+![Pasted image 20261202150107](images/pasted-20261202150107.png)
+
+Raw error message coming back from API (running locally) after registering with a non-string password
+
+![Pasted image 20261202174350](images/pasted-20261202174350.png)
+
+after the fix
+
+**Corrections:** Harden the default error handler in the service by returning a generic error message for errors not specifically created by the app.
+
+## Brute-Force password
+
+**Date:** 4 December 2026
+
+**Target Website:** https://pizza-service.echowebprogramming.click (running locally to avoid AWS charges)
+
+**Classification:** 7
+
+**Severity:** 1
+
+**Description:** The system allows for unlimited authentication attempts, so it's very susceptible to brute-force attacks. I ran this in Burp Suite to avoid AWS charges, but using the same code that's deployed on the public pizza service. If this was done on the real thing, the Grafana logs would be filled with failed authentication attempts.
+
+**Images:**
+
+![Pasted image 20261204222934](images/pasted-20261204222934.png)
+
+Burp Suite turbo intruder trying over 12000 passwords on the auth endpoint, which took a couple minutes and was not rate-limited.
+
+![Pasted image 20261204224350](images/pasted-20261204224350.png)
+
+After the fix: 429s coming back instead of 401s, with a "too many failed login attemps" response
+
+**Corrections:** Implement exponential backoff on the service to stop brute force attacks.
+
+## Token Theft
+
+**Date:** 4 December 2026
+
+**Target Website:** https://pizza-service.echowebprogramming.click
+
+**Classification:** 7
+
+**Severity:** 2
+
+**Description:** Tokens are not properly cleaned up; they don't expire and they're not deleted on a password change. This means that a stolen token could give an intruder access to a victim's account indefinitely.
+
+**Images:**
+
+![Pasted image 20261204230624](images/pasted-20261204230624.png)
+
+registering a new and saving their token
+
+![Pasted image 20261204230909](images/pasted-20261204230909.png)
+
+changing the password
+
+![Pasted image 20261204231123](images/pasted-20261204231123.png)
+
+still getting 200 with the old token even after the password change
+
+![Pasted image 20261204233142](images/pasted-20261204233142.png)
+
+after the fix: the token does not work after changing the password
+
+**Corrections:** Implement a session timeout and delete all old tokens on password change.
