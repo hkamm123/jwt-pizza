@@ -141,6 +141,7 @@ after the fix: the token does not work after changing the password
 **Description:** Hitting the docs endpoint reveals default credentials. I tried using them to log in. The login attempts were unsuccessful, and I didn't get any exploitable information from the error messages either.
 
 **Images:**
+
 ![img](images/Screenshot_20261209_131758.png)
 
 Unsuccessful login with default diner creds
@@ -163,6 +164,7 @@ Unsuccessful login with default admin creds
 **Description:** Tried the same negative pizza price exploit that I found in my own service. It was unsuccessful.
 
 **Images:**
+
 ![img](images/Screenshot_20261209_133317.png)
 
 Unsuccessful call to order a pizza with a negative price
@@ -181,6 +183,7 @@ Unsuccessful call to order a pizza with a negative price
 **Description:** I registered a throwaway user, obtained a token, and saved it as an environment variable. I then used that token to change the user's password, which gave me a new token. Using the old token from before the password change, I was then able to successfully make an authenticated API call. This shows a vulnerability in token validation; if an attacker were to obtain a user's token, the user would want to change their password to resolve the issue, but a password change would actually fix nothing. This is definitely weaponizable if an attacker can obtain a valid token, which could be done if a careless user left the app open in a browser on an accessible machine.
 
 **Images:**
+
 ![img](images/Screenshot_20261209_140326.png)
 
 Receiving a successful response with an old token after changing the password.
@@ -211,6 +214,7 @@ A decode of the token, which shows an expiration timestamp. If this expiration i
 **Description:** Used burp suite's turbo intruder to try to brute-force a password. Unsuccessful due to rate-limiting and unknown server errors.
 
 **Images:**
+
 ![img](images/Screenshot_20261209_144152.png)
 
 A mix of 404, 429, and 500 responses in turbo intruder.
@@ -229,6 +233,7 @@ A mix of 404, 429, and 500 responses in turbo intruder.
 **Description:** Tried to sign in with various passwords, including omitting the password, using the empty string, and using a number. Unsuccessful. Error messages did not leak stack traces or internal server information, though some of the codes I received were unexpected.
 
 **Images:**
+
 ![img](images/Screenshot_20261209_150420.png)
 
 Unsuccessful login attempt with no password.
@@ -242,3 +247,10 @@ An empty string password got me a 401 instead of the expected 400.
 A non-string password gave me a 500 instead of the expected 400.
 
 **Corrections:** None
+
+# Combined Summary of Learnings
+1. Layers actually work: the more layers a system has, the harder it is to break in, even if one of the layers becomes vulnerable.
+2. GitHub actions publish artifacts that may include secrets like config files. These should be locked down instead of left open to the public.
+3. Real-world experience with smaller systems was helpful to get a feel for how penetration testing works in real life. This was one of the more involved (and more fun) penetration testing assignments either of us have done.
+4. Obliterated models, run locally, can help with self-testing and general cybersecurity related tasks and research.
+5. Self-testing as much as possible can really increase your confidence in the security of your application.
