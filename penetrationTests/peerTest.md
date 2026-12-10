@@ -1,3 +1,5 @@
+Names: Tyler Chartrand and Hyrum Kammerman
+
 # Self Attacks (Hyrum)
 
 ## Default Credentials
@@ -128,7 +130,91 @@ after the fix: the token does not work after changing the password
 
 **Corrections:** Implement a session timeout and delete all old tokens on password change.
 
-# Peer Attacks (Hyrum targetting Tyler)
+# Self Attacks (Tyler)
+
+## JWT Spoofing
+
+**Date:** 5 December 2026
+
+**Target Website:** https://pizza.tychart.com
+
+**Classification:** 7 - Identification and Authentication Failures
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** I tried to use the JWT editor in burp suite to change the contents of the token that I the user sends to the server that says who they are and their level of authorization from a normal user to an admin user. This would not have been possible if the program actually properly checks to make sure the token is signed with the proper key, and it appears that it did check, so the attack failed. The reason I checked this was that during my research, one of the biggest mistakes that people make when using JWT authentication is using `decode()` instead of `verify()`, where `decode()` will work even when the JWT secret don't match while `verify()` will not.
+
+**Corrections:** None
+
+## Order Payload Modification
+
+**Date:** 5 December 2026
+
+**Target Website:** https://pizza.tychart.com
+
+**Classification:** 1 - Broken Access Control
+
+**Severity:** 3 - User is able to actually directly steal money from the payment system
+
+**Description:** I used the Proxy Intercept feature of Burp Suite to edit the payload sent from the frontend to the backend when a user is placing a pizza order. The backend appears to fully trust the payload sent by the frontend when it comes to the price, so the user can send an order with a smaller price than what the price is listed for, and the order will be fulfilled correctly according to the user's custom price. The price is also able to be set to negative numbers, so the JWT Pizza Service will actually fulfill the order and also pay the user as much as they request.
+
+**Images:**
+
+![Pasted image 20261206000603](images/Pasted%20image%2020261206000603.png)
+
+**Corrections:** This logic for the backend was re-done so that it did not trust the frontend for price or name and just made the query for the order by ID, then the backend looked up the price and name for itself internally rather than trusting the frontend.
+
+## Default Admin Credentials
+
+**Date:** 5 December 2026
+
+**Target Website:** https://pizza.tychart.com
+
+**Classification:** 2 - Security Misconfiguration
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** I attempted to use the default credentials to log into the admin account, and it was sucessful (username: `a@jwt.com` and password: `admin`). Anyone who knew the default admin username and password would be able to get into my service.
+
+**Corrections:** I went and changed the passwords to much longer ones for all 3 default accounts, including the default admin, default franchisee, and default diner.
+
+## Brute Force Login
+
+**Date:** 5 December 2026
+
+**Target Website:** https://pizza.tychart.com
+
+**Classification:** 7 - Identification and Authentication Failures
+
+**Severity:** 3 - Admin access was granted
+
+**Description:** There is no restriction against a brute force attack that hits my site, so I ran an attack with Burp Suite trying many different passwords for the admin user, and it allowed me to use an empty string to fully authenticate as the admin user, returning a jwt token for the admin user without actually knowing the password.
+
+**Images:**
+
+![Pasted image 20261206000033](images/Pasted%20image%2020261206000033.png)
+
+**Corrections:** This vulnerability was due to a JavaScript compare shortcut because empty string was "falsy". This was fixed by outright rejecting any password string given by the frontend that did not actually pass validate with Bcrypt.
+
+## Stack Trace Leak
+
+**Date:** 6 December 2026
+
+**Target Website:** https://pizza.tychart.com
+
+**Classification:** 10 - Mishandled Exceptions
+
+**Severity:** 1 - Internal stack trace leaked
+
+**Description:** When an error happens at login, such as the syntax being incorrect, the backend will respond with an entire stack trace instead of something clean like "Invalid Request" or something like that. This stack trace, while much more useful for developers trying to debug problems, they are also much more useful for attackers trying to understand and manipulate the system.
+
+**Images:**
+
+![Pasted image 20261206001009](images/Pasted%20image%2020261206001009.png)
+
+**Corrections:** This was corrected by building a whole new error handler sanitizer that would be at the top level of the express error handling stack and sanitize all of the stack traces out to either specific pre-generated error messages that fit the error, or a generic fallback error message if no specific ones apply.
+
+# Peer Attacks (Hyrum targeting Tyler)
 ## Default Credentials
 **Date:** 9 December 2026
 
@@ -245,6 +331,82 @@ An empty string password got me a 401 instead of the expected 400.
 ![img](images/Screenshot_20261209_150753.png)
 
 A non-string password gave me a 500 instead of the expected 400.
+
+**Corrections:** None
+
+# Peer Attacks (Tyler targeting Hyrum)
+
+## Forged JWT Token
+
+**Date:** 8 December 2026
+
+**Target Website:** https://pizza.echowebprogramming.click/
+
+**Classification:** 6 - Insecure Design
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** Looking at the GitHub actions workflows for the public repo for the source code, I found the entire artifact able to download, including the injected `config.js` file. This lead me to try to encrypt my own JWT with the admin information, but even with the JWT secret, this was an unsuccessful attack due to the backend storing tokens in the database and not just relying on the encrypted JWT that the user sends.
+
+**Corrections:** None
+
+## Default Admin Credentials
+
+**Date:** 9 December 2026
+
+**Target Website:** https://pizza.echowebprogramming.click/
+
+**Classification:** 2 - Security Misconfiguration
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** I attempted to use the default credentials to log into the admin account, but it was unsuccessful, which means that the credentials were changed from their defaults.
+
+**Corrections:** None
+
+## Leaked Grafana Credentials
+
+**Date:** 9 December 2026
+
+**Target Website:** https://pizza.echowebprogramming.click/
+
+**Classification:** 6 - Insecure Design
+
+**Severity:** 2 - Unsuccessful
+
+**Description:** Using the stolen `config.js` file obtained from the GitHub Actions workflow, I was able to build a little script to send logs to the Grafana logging endpoint. In a real attack scenario, I could use this power to inundate the logging backend with garbage spam logs that would potentially cover up other, more impactful break ins.
+
+**Images:**
+
+![Pasted image 20261209175613](images/Pasted%20image%2020261209175613.png)
+
+**Corrections:** Rearchitect the GitHub Actions workflow to make it not have the secrets file in the public artifact, and instead inject it in somehow right before sending it up.
+
+## Order Payload Modification
+
+**Date:** 9 December 2026
+
+**Target Website:** https://pizza.echowebprogramming.click/
+
+**Classification:** 1 - Broken Access Control
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** I attempted to change the price in the pizza ordering request payload, but the response I got back was a specific check saying that the server detected that the order was modified, and blocked the request outright.
+
+**Corrections:** None
+
+## Unpatched Dependencies
+
+**Date:** 9 December 2026
+
+**Target Website:** https://pizza.echowebprogramming.click/
+
+**Classification:** 3 - Software Supply Chain
+
+**Severity:** 0 - Unsuccessful
+
+**Description:** I was going through the vulnerabilities for packages installed at `packages.json` file, and I was looking at the `jsonwebtoken@9.0.2` vulnerability that is fixed here: https://github.com/twilio/twilio-node/issues/1165. I tried to replicate the exploit, but I was unsuccessful. I think that even though the `package.json` listed version number 9.0.2, it was actually using a newer version than 9.0.2, and thus was already using the patched version.
 
 **Corrections:** None
 
